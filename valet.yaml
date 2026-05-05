@@ -6,6 +6,9 @@ description: >-
   @mention it in Slack to ask "what's blocking my queue today?".
 category: engineering
 
+example:
+  prompt: "What's blocking my queue today?"
+
 story:
   hero: "Know which PRs need eyes before you open GitHub."
   subheadline: >-
