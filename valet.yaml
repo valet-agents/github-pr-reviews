@@ -1,0 +1,98 @@
+name: github-pr-reviews
+display_name: GitHub PR Reviews
+description: >-
+  Sizes every PR opened, suggests reviewers based on file owners,
+  and posts a scannable card to Slack — so reviews don't pile up.
+  @mention it in Slack to ask "what's blocking my queue today?".
+category: engineering
+
+story:
+  hero: "Know which PRs need eyes before you open GitHub."
+  subheadline: >-
+    Every PR opened gets sized, owner-suggested, and posted to Slack
+    with blast radius — so reviews don't pile up.
+  steps:
+    - role: trigger
+      title: "A PR is opened."
+      body: >-
+        GitHub fires a webhook the moment a pull request is opened
+        or reopened. No polling, no batched delays.
+      catalog: github-webhook
+    - role: action
+      title: "It sizes the diff and finds reviewers."
+      body: >-
+        Reads the PR via GitHub — files, lines, owners — then
+        computes size, blast radius, and top reviewer suggestions.
+      catalog: github-mcp
+    - role: outcome
+      title: "A summary card posted in Slack."
+      body: >-
+        Lands in the channels you invited the bot to. Infra and
+        migration touches are flagged. @mention to triage your queue.
+      catalog: slack
+
+connectors:
+  - catalog: github-mcp
+    description: >-
+      The GitHub MCP server, authenticated with a Personal Access
+      Token. The agent reads PR metadata, files changed, CODEOWNERS,
+      and contributor history for the touched paths. Writes
+      (approve, comment, label) only happen when a Slack user
+      explicitly asks and confirms.
+    slot_descriptions:
+      GITHUB_PERSONAL_ACCESS_TOKEN: >-
+        Create a Personal Access Token at
+        https://github.com/settings/tokens. A fine-grained PAT scoped
+        to the specific repos you want monitored is preferred —
+        grant read-only access to Pull Requests, Issues, Contents,
+        and Metadata. A classic PAT with the `repo` scope also
+        works. The token is stored as a secret and never echoed in
+        Slack.
+    ui:
+      headline: "Connect GitHub with a token."
+      blurb: >-
+        Paste a Personal Access Token. A fine-grained PAT with
+        read-only Pull Requests, Issues, Contents, and Metadata
+        access to the repos you want sized is the safest setup.
+      done_note: "GitHub connected"
+
+channels:
+  - catalog: slack
+    description: >-
+      The agent gets its own Slack bot. Invite it to whichever
+      channels you want PR cards posted in, and to any other channel
+      where teammates should be able to @mention it for ad-hoc
+      queue questions ("what's blocking my queue today?").
+    ui:
+      headline: "Give PR Reviews a Slack bot."
+      blurb: >-
+        The agent posts PR cards to every channel you invite it to.
+        Invite it to one focused #pr-review channel, or several —
+        whatever matches how your team works.
+      done_note: "Bot ready — invite it to a channel"
+
+  - catalog: github-webhook
+    description: >-
+      Receives GitHub webhook events for pull requests and pull
+      request reviews. The agent handles `pull_request` opened/
+      reopened events (sizes the PR and posts a card) and
+      `pull_request_review` submitted events (posts a one-line
+      update on `approved` / `changes_requested`).
+    events:
+      - pull_request
+      - pull_request_review
+      - pull_request_review_comment
+    slot_descriptions:
+      GITHUB_WEBHOOK_SECRET: >-
+        The shared secret you'll paste into the GitHub repo's
+        Settings → Webhooks page. The agent verifies the
+        `X-Hub-Signature-256` header (HMAC-SHA256) on every incoming
+        delivery and rejects any payload that doesn't match.
+    ui:
+      headline: "Wire up the GitHub webhook."
+      blurb: >-
+        After deploy, paste the agent's webhook URL and the
+        generated secret into your GitHub repo at
+        Settings → Webhooks. Subscribe to *Pull requests* and
+        *Pull request reviews* events.
+      done_note: "Webhook connected — open a PR to test"
